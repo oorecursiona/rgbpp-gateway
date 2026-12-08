@@ -291,6 +291,30 @@ describe("sdk operations end to end (fakes)", () => {
       throw new Error(`unknown input ${p.txHash}`);
     });
 
+  it("reads the tx's block position again on every proof attempt (BTC reorg)", async () => {
+    const w = await setupSdk();
+    try {
+      // Confirmed first in a block where the tx sits at 22; a reorg moves it to 44.
+      w.btc.getTxStatus = async () => ({ confirmed: true, block_height: 100, block_hash: "00".repeat(32) });
+      w.btc.tip = async () => ({ height: 101, hash: "11".repeat(32) });
+      const positions = [22, 44];
+      w.btc.getTxIndexInBlock = async () => (positions.length > 1 ? positions.shift()! : positions[0]!);
+      const ready = await new FakeSpv().getTxProof();
+      const asked: number[] = [];
+      Object.assign(w.spv, {
+        getTxProof: async (_txid: string, index: number) => {
+          asked.push(index);
+          return index === 44 ? ready : { kind: "rejected", code: -32602, message: `not the transaction at index ${index}` };
+        },
+      });
+      const proof = await w.sdk.waitProof("ab".repeat(32), 1);
+      expect(asked).toEqual([22, 44]);
+      expect(proof).toEqual((ready as { proof: unknown }).proof);
+    } finally {
+      w.stop();
+    }
+  });
+
   it("launches, leaps to CKB, unlocks and leaps back", async () => {
     const w = await setupSdk();
     try {

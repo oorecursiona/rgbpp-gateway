@@ -141,6 +141,7 @@ npx tsx scripts/rgbpp.ts resume --config deploy/gateway.toml
 |---|---|
 | `SPV service pending: 23102 …` 等，一直在等 | SPV service 还没跟上块头或链上 client，见 [deploy-docker.md](deploy-docker.md#排错) 中 SPV 一行。命令会自己继续等；也可以 Ctrl-C，稍后 `resume` |
 | `the SPV service keeps refusing the proof` | 连续 10 次被拒（如 21101）。查 SPV service 和它连的 bitcoind，修好后 `resume` |
+| `-32602 … is not the transaction at index N in its block` | 交易所在的区块变了（testnet4 经常重组），传给 SPV service 的位置是旧区块里的。新版每次请求证明前都重新取位置；旧版本遇到这个错误时，更新代码后 `resume` |
 | `not enough free BTC` | BTC 地址上能付手续费的 UTXO 不够。小于等于 1000 sats 的、已经绑定 RGB++ cell 的 UTXO 都不算 |
 | `not enough capacity for a change cell` | leap 留下的找零 cell 不够 254 CKB。改为 leap 全部余额，或者先经网关把资产合并到容量更大的 cell |
 | `skipping seal …: it also carries … other assets` | 这个 UTXO 上还绑着别的资产。客户端不碰这类 UTXO，以免顺带花掉它们；先经网关转一次，把资产分开 |

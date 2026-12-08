@@ -127,19 +127,25 @@ export class RgbppSdk {
     }
   }
 
-  /** Wait for the SPV service to prove `txid` with `confirmations`. */
+  /**
+   * Wait for the SPV service to prove `txid` with `confirmations`.
+   *
+   * The tx's block, and so its position in it, can change while we wait: testnet4
+   * reorgs often. Confirmations and position are read again before every attempt,
+   * never carried over from an earlier one.
+   */
   async waitProof(txid: string, confirmations: number): Promise<SpvProof> {
-    await this.waitBtcConfirmations(txid, confirmations);
-    const index = await this.d.btc.getTxIndexInBlock(txid);
     let rejections = 0;
     let lastMsg = "";
     for (;;) {
+      await this.waitBtcConfirmations(txid, confirmations);
+      const index = await this.d.btc.getTxIndexInBlock(txid);
       const r = await this.d.spv.getTxProof(txid, index, confirmations);
       if (r.kind === "ready") {
         this.d.log(`SPV proof ready (client cell ${r.proof.spvClientOutPoint.txHash}:${Number(r.proof.spvClientOutPoint.index)})`);
         return r.proof;
       }
-      const msg = `SPV service ${r.kind}: ${r.code ?? ""} ${r.message}`;
+      const msg = `SPV service ${r.kind} (tx index ${index}): ${r.code ?? ""} ${r.message}`;
       if (msg !== lastMsg) this.d.log(msg);
       lastMsg = msg;
       if (r.kind === "rejected" && ++rejections >= 10) throw new Error(`the SPV service keeps refusing the proof for ${txid}: ${r.code ?? ""} ${r.message}`);
