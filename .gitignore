@@ -3,3 +3,6 @@ dist/
 *.log
 .env
 config/local.toml
+deploy/.env
+deploy/gateway.toml
+deploy/paymaster.env

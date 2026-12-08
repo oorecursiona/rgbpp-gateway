@@ -1,0 +1,79 @@
+# rgbpp-gateway in containers: Postgres, the API process and the worker.
+# Manual: docs/deploy-docker.md. Run every command from this directory.
+#
+#   cp env.example .env                      # project name, ports, database password
+#   cp ../config/testnet4.toml gateway.toml  # then edit; mounted read-only
+#   cp paymaster.env.example paymaster.env   # PAYMASTER_PRIVATE_KEY, chmod 600
+#
+# The gateway containers use host networking (Linux only). The indexer, SPV service
+# and self-hosted BTC sources usually listen on the host's 127.0.0.1, which a container
+# on a bridge network cannot reach; with host networking the addresses in gateway.toml
+# mean what they say. Postgres stays on its own network and publishes to 127.0.0.1.
+#
+# One-off commands reuse a service's image and environment:
+#   docker compose run --rm api migrate --config /config/gateway.toml
+#   docker compose run --rm worker pool-sync --config /config/gateway.toml
+# `api` never receives the paymaster key; use `worker` for commands that sign.
+
+name: ${COMPOSE_PROJECT_NAME:-rgbpp-gateway-testnet4}
+
+x-gateway: &gateway
+  image: rgbpp-gateway:${IMAGE_TAG:-latest}
+  build:
+    context: ..
+  network_mode: host
+  volumes:
+    - ${GATEWAY_CONFIG:-./gateway.toml}:/config/gateway.toml:ro
+  depends_on:
+    postgres:
+      condition: service_healthy
+  restart: unless-stopped
+  stop_grace_period: 30s
+  logging:
+    driver: json-file
+    options: { max-size: "50m", max-file: "5" }
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-rgbpp}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-rgbpp_gateway}
+    ports:
+      # Loopback only: Docker's port publishing bypasses host firewalls such as ufw.
+      # 5433 by default so it does not collide with the indexer's Postgres on 5432.
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-rgbpp} -d ${POSTGRES_DB:-rgbpp_gateway}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    <<: *gateway
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-rgbpp}:${POSTGRES_PASSWORD}@127.0.0.1:${POSTGRES_PORT:-5433}/${POSTGRES_DB:-rgbpp_gateway}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    command: ["serve", "--config", "/config/gateway.toml", "--role", "api"]
+    healthcheck:
+      # API_PORT must match the port in gateway.toml [api].bind. The image has no curl.
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:${API_PORT:-8090}/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+  worker:
+    <<: *gateway
+    env_file:
+      - paymaster.env
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-rgbpp}:${POSTGRES_PASSWORD}@127.0.0.1:${POSTGRES_PORT:-5433}/${POSTGRES_DB:-rgbpp_gateway}
+    command: ["serve", "--config", "/config/gateway.toml", "--role", "worker"]
+
+volumes:
+  pgdata:

@@ -37,6 +37,8 @@ PAYMASTER_PRIVATE_KEY=0x… node dist/main.js serve --config config/testnet.toml
 
 BTC testnet4 用 `config/testnet4.toml`，它是 CKB 测试网上的另一套 RGB++ 部署：indexer、BTC 数据源、SPV service 都要换成 testnet4 的，paymaster 私钥也要与 testnet3 网关不同，见 [docs/implementation.md](docs/implementation.md#网络)。
 
+容器部署（Docker Compose，`deploy/`）见 [docs/deploy-docker.md](docs/deploy-docker.md)。
+
 API 进程不读取 paymaster 私钥；签名只发生在 worker 里（§7.6）。`DATABASE_URL` 覆盖配置文件里的数据库地址。
 
 部署清单（code hash 与 cell dep）改动后，先在链上核对：

@@ -1,0 +1,9 @@
+# Keep the build context small and free of secrets: deploy/ holds paymaster.env.
+.git
+node_modules
+dist
+deploy
+test
+docs
+*.log
+.env

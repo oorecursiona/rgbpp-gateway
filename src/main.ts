@@ -8,6 +8,7 @@ import { buildApp } from "./api/app.js";
 import type { Logger } from "./api/context.js";
 import type { Deps } from "./builder/checks.js";
 import { ckbChainOf, loadConfig, type Config } from "./config.js";
+import { verifyDeployment } from "./ops/verify-deployment.js";
 import { PaymasterPool } from "./paymaster/pool.js";
 import { TransactionService } from "./service/transactions.js";
 import { createApp } from "./store/apps.js";
@@ -20,6 +21,8 @@ commands:
   serve (default)          --role api|worker|all
   migrate                  apply database migrations
   create-app               --id <id> --name <name>   (prints the API key once)
+  verify-deployment        check the configured cell deps on chain (exit 1 on any failure)
+  paymaster-address        print the CKB address of PAYMASTER_PRIVATE_KEY (fund this)
   pool-sync                import / retire paymaster cells from the chain
   pool-refill              --count <n>               split a funding cell into pool cells
   operator resume|fail <tx-id> --version <n> --operator <name> --reason <text>
@@ -62,7 +65,8 @@ async function main(): Promise<void> {
   if (!["api", "worker", "all"].includes(role)) throw new Error(`unknown role ${role}`);
 
   // The API process never holds the paymaster key (§7.6).
-  const needsKey = command === "pool-refill" || command === "pool-sync" || (command === "serve" && role !== "api");
+  const needsKey =
+    command === "pool-refill" || command === "pool-sync" || command === "paymaster-address" || (command === "serve" && role !== "api");
   const env = { ...process.env };
   if (!needsKey) {
     delete env.PAYMASTER_PRIVATE_KEY;
@@ -70,6 +74,19 @@ async function main(): Promise<void> {
   }
   const config = loadConfig(values.config!, env);
   const log = jsonLogger(command === "serve" ? role : command);
+
+  // Commands that touch neither the database nor the other upstreams.
+  if (command === "verify-deployment") {
+    const { ok, lines } = await verifyDeployment(openCkbClient(config.network, config.ckb.rpcUrl), config);
+    process.stdout.write(`${lines.join("\n")}\n`);
+    if (!ok) process.exitCode = 1;
+    return;
+  }
+  if (command === "paymaster-address") {
+    const signer = await new EnvKeyProvider(config.paymaster.privateKey).paymasterSigner(openCkbClient(config.network, config.ckb.rpcUrl));
+    process.stdout.write(`${(await signer.getRecommendedAddressObj()).toString()}\n`);
+    return;
+  }
 
   const db = new PgDb(config.database.url, config.database.maxConnections);
   try {
