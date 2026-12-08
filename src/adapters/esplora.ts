@@ -1,8 +1,11 @@
 import { UpstreamError } from "../errors.js";
 import type { BtcFeeRates, BtcOutspend, BtcSource, BtcTx, BtcTxStatus, BtcUtxo } from "../ports/index.js";
-import { httpRequest, parseJson, Semaphore } from "../util/http.js";
+import { httpRequest, parseJson, rejectHtml, Semaphore } from "../util/http.js";
 
 const UP = "btc";
+const HEIGHT = /^\d+$/;
+const HASH = /^[0-9a-f]{64}$/;
+const RAW_TX = /^(?:[0-9a-f]{2})+$/;
 
 interface EsploraOutspend {
   spent: boolean;
@@ -46,16 +49,28 @@ export class EsploraBtcSource implements BtcSource {
     if (res.status === 400 && opts.allow404 && /not found|invalid/i.test(res.text)) return null;
     // 2xx, not just 200: mempool.space serves /fee-estimates as 203.
     if (res.status < 200 || res.status > 299) throw new UpstreamError(UP, `GET ${path} -> ${res.status}: ${res.text.slice(0, 200)}`, res.status);
+    rejectHtml(UP, path, res.text, "Esplora");
     return (opts.text ? res.text.trim() : parseJson<T>(UP, res.text)) as T;
   }
 
+  /** Plain-text answers are checked too: a wrong endpoint must fail, not leak into data. */
+  private async text(path: string, valid: RegExp, what: string, opts: { allow404?: boolean } = {}): Promise<string | null> {
+    const t = await this.get<string>(path, { ...opts, text: true });
+    if (t === null) return null;
+    if (!valid.test(t)) throw new UpstreamError(UP, `GET ${path}: not ${what}: ${t.slice(0, 80)}`);
+    return t;
+  }
+
   async tip(): Promise<{ height: number; hash: string }> {
-    const [h, hash] = await Promise.all([this.get<string>("/blocks/tip/height", { text: true }), this.get<string>("/blocks/tip/hash", { text: true })]);
+    const [h, hash] = await Promise.all([
+      this.text("/blocks/tip/height", HEIGHT, "a block height"),
+      this.text("/blocks/tip/hash", HASH, "a block hash"),
+    ]);
     return { height: Number(h), hash: hash! };
   }
 
   async blockHashAt(height: number): Promise<string> {
-    return (await this.get<string>(`/block-height/${height}`, { text: true }))!;
+    return (await this.text(`/block-height/${height}`, HASH, "a block hash"))!;
   }
 
   getTx(txid: string): Promise<BtcTx | null> {
@@ -63,7 +78,7 @@ export class EsploraBtcSource implements BtcSource {
   }
 
   getTxHex(txid: string): Promise<string | null> {
-    return this.get<string>(`/tx/${txid}/hex`, { allow404: true, text: true });
+    return this.text(`/tx/${txid}/hex`, RAW_TX, "a raw transaction", { allow404: true });
   }
 
   getTxStatus(txid: string): Promise<BtcTxStatus | null> {
@@ -144,6 +159,9 @@ export class EsploraBtcSource implements BtcSource {
   async broadcast(txHex: string): Promise<string> {
     const res = await this.raw("POST", "/tx", txHex);
     if (res.status < 200 || res.status > 299) throw new UpstreamError(UP, `broadcast -> ${res.status}: ${res.text.slice(0, 300)}`, res.status);
-    return res.text.trim();
+    rejectHtml(UP, "/tx", res.text, "Esplora");
+    const txid = res.text.trim();
+    if (!HASH.test(txid)) throw new UpstreamError(UP, `broadcast: not a txid: ${txid.slice(0, 80)}`);
+    return txid;
   }
 }

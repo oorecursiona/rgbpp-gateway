@@ -1,6 +1,6 @@
 import { UpstreamError } from "../errors.js";
 import type { BtcFeeRates, BtcOutspend, BtcSource, BtcTx, BtcTxStatus, BtcUtxo } from "../ports/index.js";
-import { httpRequest, parseJson, Semaphore } from "../util/http.js";
+import { httpRequest, parseJson, rejectHtml, Semaphore } from "../util/http.js";
 
 const UP = "btc";
 
@@ -118,6 +118,7 @@ export class BlockbookBtcSource implements BtcSource {
       if (opts.allow404 && res.status === 400 && /not found/i.test(res.text)) return null;
       throw new UpstreamError(UP, `GET ${path} -> ${res.status}: ${res.text.slice(0, 200)}`, res.status);
     }
+    rejectHtml(UP, path, res.text, "Blockbook");
     return parseJson<T>(UP, res.text);
   }
 
@@ -162,13 +163,16 @@ export class BlockbookBtcSource implements BtcSource {
 
   async tip(): Promise<{ height: number; hash: string }> {
     // Height and hash from the same index, so the pair is consistent.
-    const s = (await this.get<{ blockbook: { bestHeight: number } }>("/api/"))!;
-    const height = s.blockbook.bestHeight;
-    return { height, hash: await this.blockHashAt(height) };
+    const s = (await this.get<{ blockbook?: { bestHeight?: number } }>("/api/"))!;
+    const height = s.blockbook?.bestHeight;
+    if (!Number.isInteger(height) || height! < 0) throw new UpstreamError(UP, "GET /api/: no blockbook.bestHeight; is this a Blockbook?");
+    return { height: height!, hash: await this.blockHashAt(height!) };
   }
 
   async blockHashAt(height: number): Promise<string> {
-    return (await this.get<{ blockHash: string }>(`/api/v2/block-index/${height}`))!.blockHash;
+    const h = (await this.get<{ blockHash?: string }>(`/api/v2/block-index/${height}`))!.blockHash;
+    if (!h || !/^[0-9a-f]{64}$/.test(h)) throw new UpstreamError(UP, `GET /api/v2/block-index/${height}: not a block hash`);
+    return h;
   }
 
   async getTx(txid: string): Promise<BtcTx | null> {

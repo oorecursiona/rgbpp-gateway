@@ -40,6 +40,16 @@ export function parseJson<T>(upstream: string, text: string): T {
   }
 }
 
+/**
+ * A web page where an API answer was expected: usually the base URL points at the
+ * wrong kind of service (an explorer UI, Blockbook for Esplora or the reverse).
+ */
+export function rejectHtml(upstream: string, path: string, text: string, expected: string): void {
+  if (/^\s*</.test(text)) {
+    throw new UpstreamError(upstream, `${path} returned an HTML page, not the ${expected} API; check btc.source and btc.base_url`);
+  }
+}
+
 /** Collapse concurrent identical calls into one upstream request (§8). */
 export class SingleFlight {
   private inflight = new Map<string, Promise<unknown>>();

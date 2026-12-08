@@ -209,6 +209,38 @@ describe("Esplora adapter", () => {
   });
 });
 
+describe("wrong kind of BTC service", () => {
+  const PAGE = "<!doctype html><html><head><title>Trezor Bitcoin Testnet4 Explorer</title></head><body>…</body></html>";
+  async function serveText(reply: (path: string) => string) {
+    server = createServer((req, res) => res.end(reply(req.url!)));
+    await new Promise<void>((r) => server!.listen(0, "127.0.0.1", r));
+    return `http://127.0.0.1:${(server!.address() as AddressInfo).port}`;
+  }
+
+  it("Esplora adapter pointed at a Blockbook explorer page fails loudly", async () => {
+    const esplora = new EsploraBtcSource(await serveText(() => PAGE), 5000);
+    await expect(esplora.tip()).rejects.toThrow(/HTML page, not the Esplora API; check btc.source/);
+    await expect(esplora.getTx(A)).rejects.toThrow(/HTML page/);
+    await expect(esplora.feeRates()).rejects.toThrow(/HTML page/);
+    expect(await esplora.outspend(A, 0)).toEqual({ status: "unknown" });
+  });
+
+  it("Esplora adapter refuses plain-text answers that are not what was asked", async () => {
+    const esplora = new EsploraBtcSource(await serveText((p) => (p.endsWith("/height") ? "165440" : p.endsWith("/hex") ? "zz" : "not-a-hash")), 5000);
+    await expect(esplora.tip()).rejects.toThrow(/not a block hash/);
+    await expect(esplora.blockHashAt(1)).rejects.toThrow(/not a block hash/);
+    await expect(esplora.getTxHex(A)).rejects.toThrow(/not a raw transaction/);
+  });
+
+  it("Blockbook adapter pointed at something else fails loudly", async () => {
+    const html = new BlockbookBtcSource(await serveText(() => PAGE), 5000);
+    await expect(html.tip()).rejects.toThrow(/HTML page, not the Blockbook API/);
+    server!.close();
+    const esploraLike = new BlockbookBtcSource(await serveText(() => "{}"), 5000);
+    await expect(esploraLike.tip()).rejects.toThrow(/no blockbook.bestHeight/);
+  });
+});
+
 describe("btc.source config", () => {
   const base = loadConfig("config/testnet4.toml", {});
   const withBtc = (btc: Record<string, unknown>) =>

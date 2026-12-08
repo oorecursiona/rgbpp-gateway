@@ -236,5 +236,6 @@ testnet3 与 testnet4 的网关可以在同一台机器上，各用一份 `deplo
 | `waiting_for` 带 `rejected_since` | SPV service 拒绝出证明（如 21101、`InvalidParams`），持续 30 分钟后转 `needs_attention`。查 SPV service 的日志和它连接的 bitcoind |
 | `verify-deployment` 出现 `is not live` | Type ID 代码 cell 被升级到了新交易。用 `scripts/find-deployment.ts`（需要 Node）沿 Type ID 找到新位置，更新 `gateway.toml` 后重启 |
 | `pool-refill` 报 `refill would spend a pooled cell` | 见第 6 步末尾 |
+| `/status` 的 `btc.error` 含 `returned an HTML page` | `base_url` 指向的服务与 `source` 不符（如 Blockbook 地址配了 `source = "esplora"`），或镜像还是不认识 `source` 的旧版本：重新 `docker compose build` 并核对两行 |
 | `btc-check` 某行 ✗ | 数据源地址或类型不对（`source` 与 `base_url` 要匹配），或该实例还没同步完。Blockbook 在 `/api/` 里能看到同步高度 |
 | macOS / Windows 上连不到宿主机服务 | Docker Desktop 的 host 网络与 Linux 不同。本编排面向 Linux 服务器 |
