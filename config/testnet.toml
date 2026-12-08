@@ -1,0 +1,103 @@
+# rgbpp-gateway — CKB testnet / Bitcoin testnet3 (docs/fable-design.md §13).
+#
+# ⚠ RE-VERIFY THE [protocol] AND [[assets.xudt]] SECTIONS AFTER ANY REDEPLOYMENT.
+#
+# Code hashes and cell deps belong to the deployment you build against, not to this
+# software. Pointed at the wrong code hash the gateway starts cleanly, reports
+# healthy, and finds nothing. These must come from the same deployment manifest as
+# the indexer's [protocol] section (rgbpp-indexer/config/testnet.toml); the indexer
+# does not expose code hashes at runtime, so the two are not cross-checked.
+#
+# Code hashes below match rgbpp-indexer/config/testnet.toml. Cell dep outpoints were
+# read off CKB testnet on 2026-11-11 (the lock code cells are Type ID cells and move
+# on upgrade). Re-check with:
+#
+#   npx tsx scripts/verify-deployment.ts config/testnet.toml
+#
+# and locate moved code cells with scripts/find-deployment.ts.
+#
+# Secrets are not read from this file: DATABASE_URL overrides [database].url, and the
+# paymaster key comes only from PAYMASTER_PRIVATE_KEY in worker processes.
+
+[general]
+network = "testnet"            # address prefixes, ccc client type
+
+[database]
+url = "postgres://rgbpp:rgbpp@localhost:5432/rgbpp_gateway"
+max_connections = 16
+auto_migrate = true
+
+[api]
+bind = "0.0.0.0:8090"
+request_body_limit = 1048576
+
+[indexer]
+base_url = "http://localhost:8080"
+max_index_gap = 50             # ckb.target − ckb.indexed_to above this refuses assembly
+max_status_age_secs = 120      # ckb.updated_at older than this refuses assembly
+timeout_ms = 20000
+
+[ckb]
+rpc_url = "https://testnet.ckb.dev/rpc"
+success_confirmations = 24     # same as the indexer's reorg_lag
+max_tx_bytes = 500000
+
+[btc]
+source = "esplora"
+base_url = "https://mempool.space/testnet/api"
+timeout_ms = 20000
+required_confirmations = 1     # before fetching the proof; never below what the lock requires
+success_confirmations = 1      # for `completed`
+post_completion_watch = 6      # keep reconciling this many blocks past completion
+fee_utxo_min_sats = 1000       # RGB++ binding outputs are dust; never spend them as fee
+fee_utxo_confirmed_only = true
+rgbpp_dust_sats = 546
+max_fee_rate = 1000            # sat/vB, refuse anything above
+
+[spv]
+service_url = "http://localhost:8083"
+max_proof_bytes = 4096         # conservative bound for the pre-flight size check (§5.4) — VERIFY
+timeout_ms = 20000
+
+[protocol]
+deployment_id = "rgbpp-testnet3"
+
+[protocol.rgbpp_lock]
+code_hash = "0x61ca7a4796a4eb19ca4f0d065cb9b10ddcf002f10f7cbb810c706cb6bb5c3248"
+hash_type = "type"
+cell_dep        = { tx_hash = "0x0d1567da0979f78b297d5311442669fbd1bd853c8be324c5ab6da41e7a1ed6e5", index = 0, dep_type = "code" }
+config_cell_dep = { tx_hash = "0x0d1567da0979f78b297d5311442669fbd1bd853c8be324c5ab6da41e7a1ed6e5", index = 1, dep_type = "code" }
+
+[protocol.btc_time_lock]
+code_hash = "0x00cdf8fab0f8ac638758ebf5ea5e4052b1d71e8a77b9f43139718621f6849326"
+hash_type = "type"
+cell_dep        = { tx_hash = "0x8fb747ff0416a43e135c583b028f98c7b81d3770551b196eb7ba1062dd9acc94", index = 0, dep_type = "code" }
+config_cell_dep = { tx_hash = "0x8fb747ff0416a43e135c583b028f98c7b81d3770551b196eb7ba1062dd9acc94", index = 1, dep_type = "code" }
+default_after = 6
+
+[[assets.xudt]]                # the indexer's entry plus the cell dep
+code_hash = "0x25c29dc317811a6f6f3985a7a9ebc4838bd388d19d0feeecf0bcd60f6c0975bb"
+hash_type = "type"
+cell_dep  = { tx_hash = "0xbf6fb538763efec2a70a6a3dcb7242787087e1030c4e7d86585bc63a9d337f5f", index = 0, dep_type = "code" }
+
+[builder]
+build_ttl_secs = 1800
+expired_watch_secs = 604800    # watch window after expiry / cancellation
+max_active_builds_per_address = 5
+max_active_builds_per_app = 500
+min_rgbpp_cell_capacity_ckb = 254
+
+[paymaster]
+enabled = true
+cell_capacity_ckb = 300
+pool_target = 50
+pool_low_watermark = 10
+max_fee_per_tx_shannons = 100_000_000
+max_fee_rate = 10_000          # shannons per 1000 bytes
+daily_tx_limit = 10_000
+
+[tracker]
+batch_size = 20
+lease_secs = 120
+poll_interval_ms = 2000
+concurrency = 8

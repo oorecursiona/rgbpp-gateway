@@ -1,0 +1,1148 @@
+{
+  "components": {
+    "schemas": {},
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "description": "Transaction gateway for RGB++ applications (docs/fable-design.md). Generated from route definitions.",
+    "title": "rgbpp-gateway",
+    "version": "0.1.0"
+  },
+  "openapi": "3.0.3",
+  "paths": {
+    "/health": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        },
+        "security": [],
+        "summary": "Process liveness",
+        "tags": [
+          "meta"
+        ]
+      }
+    },
+    "/ready": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        },
+        "security": [],
+        "summary": "Whether dependencies and configuration allow serving; creation can be off while reads work",
+        "tags": [
+          "meta"
+        ]
+      }
+    },
+    "/status": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        },
+        "security": [],
+        "summary": "Gateway and upstream status",
+        "tags": [
+          "meta"
+        ]
+      }
+    },
+    "/v1/btc/address/{address}/balance": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "address",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        },
+        "tags": [
+          "btc"
+        ]
+      }
+    },
+    "/v1/btc/address/{address}/txs": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "pattern": "^[0-9a-fA-F]{64}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "address",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        },
+        "tags": [
+          "btc"
+        ]
+      }
+    },
+    "/v1/btc/address/{address}/utxos": {
+      "get": {
+        "description": "`unbound` is not a safety guarantee: no CKB tip probe is made and Ordinals / Runes are not recognised. `unbound` excludes `unknown`.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "rgbpp",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "bound"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "enum": [
+                    "unbound"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "enum": [
+                    "unknown"
+                  ],
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "only_confirmed",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_satoshi",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "address",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        },
+        "summary": "UTXOs with a three-state RGB++ binding label",
+        "tags": [
+          "btc"
+        ]
+      }
+    },
+    "/v1/btc/fees/recommended": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        },
+        "summary": "Fee rates (sat/vB) for 1 / 3 / 6 / 144 block targets; a missing tier is null",
+        "tags": [
+          "btc"
+        ]
+      }
+    },
+    "/v1/btc/tip": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        },
+        "summary": "Best block",
+        "tags": [
+          "btc"
+        ]
+      }
+    },
+    "/v1/btc/tx": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "tx_hex": {
+                    "pattern": "^[0-9a-fA-F]+$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "tx_hex"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        },
+        "summary": "Broadcast a raw transaction",
+        "tags": [
+          "btc"
+        ]
+      }
+    },
+    "/v1/btc/tx/{txid}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "txid",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-fA-F]{64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        },
+        "tags": [
+          "btc"
+        ]
+      }
+    },
+    "/v1/btc/tx/{txid}/hex": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "txid",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-fA-F]{64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        },
+        "tags": [
+          "btc"
+        ]
+      }
+    },
+    "/v1/btc/tx/{txid}/outspends": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "txid",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-fA-F]{64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        },
+        "summary": "Spend status of each output: unspent / spent (with spender) / unknown",
+        "tags": [
+          "btc"
+        ]
+      }
+    },
+    "/v1/btc/tx/{txid}/status": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "txid",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-fA-F]{64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        },
+        "tags": [
+          "btc"
+        ]
+      }
+    },
+    "/v1/capabilities": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        },
+        "security": [],
+        "summary": "What this deployment supports",
+        "tags": [
+          "meta"
+        ]
+      }
+    },
+    "/v1/paymaster": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        },
+        "summary": "This application's sponsorship policy and remaining quota",
+        "tags": [
+          "paymaster"
+        ]
+      }
+    },
+    "/v1/rgbpp/activity/by-btc-address/{address}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "address",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        },
+        "summary": "rgbpp-indexer passthrough (see docs/indexer-openapi.json)",
+        "tags": [
+          "indexer"
+        ]
+      }
+    },
+    "/v1/rgbpp/assets": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        },
+        "summary": "rgbpp-indexer passthrough (see docs/indexer-openapi.json)",
+        "tags": [
+          "indexer"
+        ]
+      }
+    },
+    "/v1/rgbpp/assets/by-btc-address/{address}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "address",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        },
+        "summary": "rgbpp-indexer passthrough (see docs/indexer-openapi.json)",
+        "tags": [
+          "indexer"
+        ]
+      }
+    },
+    "/v1/rgbpp/assets:batch": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        },
+        "summary": "rgbpp-indexer passthrough (see docs/indexer-openapi.json)",
+        "tags": [
+          "indexer"
+        ]
+      }
+    },
+    "/v1/rgbpp/balance/by-btc-address/{address}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "address",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        },
+        "summary": "rgbpp-indexer passthrough (see docs/indexer-openapi.json)",
+        "tags": [
+          "indexer"
+        ]
+      }
+    },
+    "/v1/rgbpp/cells/by-btc-txid/{txid}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "txid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        },
+        "summary": "rgbpp-indexer passthrough (see docs/indexer-openapi.json)",
+        "tags": [
+          "indexer"
+        ]
+      }
+    },
+    "/v1/rgbpp/cells/by-btc-utxo/{txid}/{vout}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "txid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vout",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        },
+        "summary": "rgbpp-indexer passthrough (see docs/indexer-openapi.json)",
+        "tags": [
+          "indexer"
+        ]
+      }
+    },
+    "/v1/rgbpp/cells/by-ckb-out-point/{tx_hash}/{index}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tx_hash",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        },
+        "summary": "rgbpp-indexer passthrough (see docs/indexer-openapi.json)",
+        "tags": [
+          "indexer"
+        ]
+      }
+    },
+    "/v1/rgbpp/cells:batch": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        },
+        "summary": "rgbpp-indexer passthrough (see docs/indexer-openapi.json)",
+        "tags": [
+          "indexer"
+        ]
+      }
+    },
+    "/v1/rgbpp/transactions/{txid}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "txid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        },
+        "summary": "rgbpp-indexer passthrough (see docs/indexer-openapi.json)",
+        "tags": [
+          "indexer"
+        ]
+      }
+    },
+    "/v1/rgbpp/transitions": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        },
+        "summary": "rgbpp-indexer passthrough (see docs/indexer-openapi.json)",
+        "tags": [
+          "indexer"
+        ]
+      }
+    },
+    "/v1/rgbpp/transitions/{tx_hash}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tx_hash",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        },
+        "summary": "rgbpp-indexer passthrough (see docs/indexer-openapi.json)",
+        "tags": [
+          "indexer"
+        ]
+      }
+    },
+    "/v1/rgbpp/transitions:batch": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        },
+        "summary": "rgbpp-indexer passthrough (see docs/indexer-openapi.json)",
+        "tags": [
+          "indexer"
+        ]
+      }
+    },
+    "/v1/transactions": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "btc_address",
+            "required": false,
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "items": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "built"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "enum": [
+                      "submitted"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "enum": [
+                      "btc_pending"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "enum": [
+                      "btc_confirmed"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "enum": [
+                      "ckb_pending"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "enum": [
+                      "ckb_committed"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "enum": [
+                      "completed"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "enum": [
+                      "expired"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "enum": [
+                      "cancelled"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "enum": [
+                      "conflicted"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "enum": [
+                      "needs_attention"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "enum": [
+                      "failed"
+                    ],
+                    "type": "string"
+                  }
+                ]
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "maxLength": 32,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "maxLength": 256,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        },
+        "summary": "List this application's transactions, newest first",
+        "tags": [
+          "transactions"
+        ]
+      },
+      "post": {
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "Assembly intent. Only `udt_transfer` is supported in P1.",
+                "properties": {
+                  "asset": {
+                    "properties": {
+                      "type_hash": {
+                        "pattern": "^0x[0-9a-fA-F]{64}$",
+                        "type": "string"
+                      },
+                      "type_script": {
+                        "properties": {
+                          "args": {
+                            "pattern": "^0x([0-9a-fA-F]{2})*$",
+                            "type": "string"
+                          },
+                          "code_hash": {
+                            "pattern": "^0x[0-9a-fA-F]{64}$",
+                            "type": "string"
+                          },
+                          "hash_type": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "type"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "enum": [
+                                  "data"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "enum": [
+                                  "data1"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "enum": [
+                                  "data2"
+                                ],
+                                "type": "string"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "code_hash",
+                          "hash_type",
+                          "args"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "btc": {
+                    "properties": {
+                      "change_address": {
+                        "maxLength": 128,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "fee_rate": {
+                        "description": "sat/vB",
+                        "exclusiveMinimum": 0,
+                        "type": "number"
+                      },
+                      "funding_outpoints": {
+                        "items": {
+                          "pattern": "^[0-9a-fA-F]{64}:[0-9]+$",
+                          "type": "string"
+                        },
+                        "maxItems": 100,
+                        "type": "array"
+                      },
+                      "max_fee": {
+                        "description": "decimal string",
+                        "pattern": "^[0-9]+$",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "from": {
+                    "properties": {
+                      "btc_address": {
+                        "maxLength": 128,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "btc_pubkey": {
+                        "description": "compressed or x-only; required for P2TR",
+                        "pattern": "^(0x)?([0-9a-fA-F]{64}|[0-9a-fA-F]{66})$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "btc_address"
+                    ],
+                    "type": "object"
+                  },
+                  "kind": {
+                    "enum": [
+                      "udt_transfer"
+                    ],
+                    "type": "string"
+                  },
+                  "required_confirmations": {
+                    "maximum": 100,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "to": {
+                    "items": {
+                      "properties": {
+                        "amount": {
+                          "description": "decimal string",
+                          "pattern": "^[0-9]+$",
+                          "type": "string"
+                        },
+                        "btc_address": {
+                          "maxLength": 128,
+                          "minLength": 1,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "btc_address",
+                        "amount"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 254,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "from",
+                  "asset",
+                  "to"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "description": "Assembly intent. Only `udt_transfer` is supported in P1.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        },
+        "summary": "Assemble a transaction and return its PSBT",
+        "tags": [
+          "transactions"
+        ]
+      }
+    },
+    "/v1/transactions/by-btc-txid/{txid}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "txid",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-fA-F]{64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        },
+        "summary": "Find a transaction by its BTC txid",
+        "tags": [
+          "transactions"
+        ]
+      }
+    },
+    "/v1/transactions/{id}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        },
+        "summary": "Transaction status",
+        "tags": [
+          "transactions"
+        ]
+      }
+    },
+    "/v1/transactions/{id}/cancel": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        },
+        "summary": "Cancel a transaction that has not been broadcast",
+        "tags": [
+          "transactions"
+        ]
+      }
+    },
+    "/v1/transactions/{id}/events": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        },
+        "summary": "State transition log",
+        "tags": [
+          "transactions"
+        ]
+      }
+    },
+    "/v1/transactions/{id}/recovery-bundle": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        },
+        "summary": "Everything needed to finish the CKB side without this gateway",
+        "tags": [
+          "transactions"
+        ]
+      }
+    },
+    "/v1/transactions/{id}/submit": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "Exactly one of signed_psbt, btc_tx_hex, btc_txid.",
+                "properties": {
+                  "btc_tx_hex": {
+                    "pattern": "^[0-9a-fA-F]+$",
+                    "type": "string"
+                  },
+                  "btc_txid": {
+                    "pattern": "^[0-9a-fA-F]{64}$",
+                    "type": "string"
+                  },
+                  "signed_psbt": {
+                    "description": "hex or base64",
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "description": "Exactly one of signed_psbt, btc_tx_hex, btc_txid.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        },
+        "summary": "Submit the signed BTC transaction",
+        "tags": [
+          "transactions"
+        ]
+      }
+    },
+    "/v1/transactions:import": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        },
+        "summary": "Import an externally assembled transaction (P2)",
+        "tags": [
+          "transactions"
+        ]
+      }
+    }
+  },
+  "security": [
+    {
+      "bearer": []
+    }
+  ]
+}

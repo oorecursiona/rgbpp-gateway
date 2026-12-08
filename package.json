@@ -1,0 +1,46 @@
+{
+  "name": "rgbpp-gateway",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Transaction gateway for RGB++ applications: assembly, cross-chain tracking, CKB fee sponsorship, BTC passthrough.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "start": "node dist/main.js",
+    "dev": "tsx src/main.ts",
+    "gen:indexer-types": "openapi-typescript ../rgbpp-indexer/docs/openapi.json -o src/adapters/indexer/openapi.ts",
+    "gen:openapi": "tsx scripts/gen-openapi.ts",
+    "check:openapi": "tsx scripts/gen-openapi.ts --check"
+  },
+  "dependencies": {
+    "@bitcoinerlab/secp256k1": "2.0.0",
+    "@ckb-ccc/shell": "1.3.15",
+    "@fastify/swagger": "9.9.3",
+    "@fastify/type-provider-typebox": "6.3.0",
+    "bitcoinjs-lib": "7.0.0",
+    "fastify": "5.12.8",
+    "pg": "8.23.1",
+    "smol-toml": "1.9.1",
+    "ulid": "3.0.2"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.5.16",
+    "@types/node": "26.6.6",
+    "@types/pg": "8.23.1",
+    "ecpair": "3.0.2",
+    "openapi-typescript": "7.13.0",
+    "tsx": "4.23.15",
+    "typescript": "6.0.3",
+    "vitest": "5.1.0"
+  },
+  "overrides": {
+    "openapi-typescript": {
+      "typescript": "$typescript"
+    }
+  }
+}
