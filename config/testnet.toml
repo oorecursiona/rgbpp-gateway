@@ -43,7 +43,7 @@ success_confirmations = 24     # same as the indexer's reorg_lag
 max_tx_bytes = 500000
 
 [btc]
-source = "esplora"
+source = "esplora"             # or "blockbook" with base_url pointing at it
 base_url = "https://mempool.space/testnet/api"
 timeout_ms = 20000
 required_confirmations = 1     # before fetching the proof; never below what the lock requires

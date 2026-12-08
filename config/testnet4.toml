@@ -47,10 +47,14 @@ success_confirmations = 24     # same as the indexer's reorg_lag
 max_tx_bytes = 500000
 
 [btc]
+# "esplora" (mempool.space, electrs) or "blockbook". The deployment's own stack runs
+# Blockbook (bitcoind-blockbook) on 127.0.0.1:19129; to use it instead of
+# mempool.space, switch these two lines:
+#   source = "blockbook"
+#   base_url = "http://127.0.0.1:19129"
+# Check either with: node dist/main.js btc-check --config <this file> --txid <txid>
 source = "esplora"
 base_url = "https://mempool.space/testnet4/api"
-# The deployment's own stack runs Blockbook (bitcoind-blockbook), which the gateway
-# does not speak yet; use an Esplora API: mempool.space or a self-hosted electrs.
 timeout_ms = 20000
 required_confirmations = 1     # before fetching the proof; never below what the lock requires
 success_confirmations = 1      # for `completed`

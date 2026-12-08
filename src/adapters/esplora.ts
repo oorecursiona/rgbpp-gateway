@@ -44,7 +44,8 @@ export class EsploraBtcSource implements BtcSource {
     const res = await this.raw("GET", path);
     if (res.status === 404 && opts.allow404) return null;
     if (res.status === 400 && opts.allow404 && /not found|invalid/i.test(res.text)) return null;
-    if (res.status !== 200) throw new UpstreamError(UP, `GET ${path} -> ${res.status}: ${res.text.slice(0, 200)}`, res.status);
+    // 2xx, not just 200: mempool.space serves /fee-estimates as 203.
+    if (res.status < 200 || res.status > 299) throw new UpstreamError(UP, `GET ${path} -> ${res.status}: ${res.text.slice(0, 200)}`, res.status);
     return (opts.text ? res.text.trim() : parseJson<T>(UP, res.text)) as T;
   }
 
@@ -142,7 +143,7 @@ export class EsploraBtcSource implements BtcSource {
 
   async broadcast(txHex: string): Promise<string> {
     const res = await this.raw("POST", "/tx", txHex);
-    if (res.status !== 200) throw new UpstreamError(UP, `broadcast -> ${res.status}: ${res.text.slice(0, 300)}`, res.status);
+    if (res.status < 200 || res.status > 299) throw new UpstreamError(UP, `broadcast -> ${res.status}: ${res.text.slice(0, 300)}`, res.status);
     return res.text.trim();
   }
 }

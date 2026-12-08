@@ -42,6 +42,16 @@
 
 **Type ID 代码 cell 会移动。** 2026-12-08 复核时，testnet3 的 RGB++ lock 与 BTC time lock 代码 cell 都已被升级到新交易（`0x43eec662…f74d`、`0x4c910ae0…cdc1`），配置里的旧 outpoint 已失效，现已更新。cell dep 是写死的 outpoint，所在部署一升级，组装出的交易就无法上链；用 `scripts/verify-deployment.ts` 定期核对，或改为按 Type ID 动态解析。
 
+## BTC 数据源
+
+`btc.source` 取 `esplora`（mempool.space、electrs）或 `blockbook`（Trezor Blockbook v2）。两者对网关提供同一组查询，差别在于 Blockbook 怎么回答「这个输出被花了吗」：
+
+- 它的交易接口只知道**已上链**的花费（`vout[].spent`，`?spending=true` 给出花费交易）。只在 mempool 里的花费要靠另一条路：该输出从所属地址的 UTXO 列表里消失了，再在地址历史里找到花它的交易。
+- 因此只有地址 UTXO 列表里还有它时才报 `unspent`；没有地址的输出（如 `OP_RETURN`）、历史里找不到花费者（最多翻 5 页 × 1000 笔）、Blockbook 出错，一律报 `unknown`。`unknown` 让组装放弃这个 UTXO、让 Tracker 下一轮再看，不会被当成未花费。
+- 其它差别：交易输入不带 `prevout`（Blockbook 只给地址和金额，网关需要时另取前序交易）；`weight` 用 `vsize × 4` 近似；UTXO 不带区块哈希；地址历史按页号翻，`cursor` 分页最多往后找 5 页。
+
+`btc-check` 命令对配置的数据源做一遍只读检查（tip、费率、交易、原始字节、块内位置、花费状态、地址 UTXO），不广播。用它跑 mempool.space testnet4 时发现 `/fee-estimates` 返回 HTTP 203，原先只认 200，不传 `btc.fee_rate` 的组装会失败；两个适配器现在都接受任何 2xx。
+
 ## 尚未实现
 
 - P2 及以后的交易类型：`udt_leap_to_ckb`、`udt_leap_to_btc`、`btc_time_unlock`、Spore、`external` / `POST /v1/transactions:import`。请求这些 `kind` 返回 400。
@@ -52,6 +62,6 @@
 ## 上线前需要核对
 
 - **SPV service 接口**（§16 第 2 条）：`src/adapters/spv.ts` 按 testnet4 分支（`290b0f3`）的文档实现 JSON-RPC `getTxProof(txid 不带 0x, index, confirmations)`，返回 `{ proof, spv_client: { tx_hash, index } }`；还没对运行中的服务实测，主网部署也待核对。错误码 23101、23102、25101、25102、25901 视为「还没准备好」，继续轮询；其它错误（如 21101、`InvalidParams`）视为拒绝，改为每分钟重试，持续 30 分钟后转 `needs_attention`。`spv.max_proof_bytes`（默认 4096）仍是估计值。
-- **BTC 数据源**：只支持 Esplora。testnet4 可用 `mempool.space/testnet4/api` 或自建 electrs；部署自带的 Blockbook 还没有适配器。
+- **Blockbook 适配器**（`src/adapters/blockbook.ts`）只用模拟响应测过，响应结构取自 Blockbook 源码（`api/types.go`）；上线前在服务器上用 `btc-check --txid <一笔已确认交易>` 对真实实例跑一遍。
 - **测试网全流程**：P1 的完成标准是测试网上一笔真实转账走到 `completed`、indexer 标 `match`。当前只在模拟链上验证过，真实证明解锁和受限代付签名都还没在测试网跑过。在那之前不对主网开放组装（§14）。
 - **§16 其余待确认项**（确认数默认值、BIP-322、多应用）按设计稿的默认值实现，没有改动。

@@ -8,7 +8,7 @@
 
 ## 运行
 
-依赖：Node.js ≥ 22、PostgreSQL、rgbpp-indexer、Esplora 兼容的 BTC 数据源、ckb-bitcoin-spv-service、CKB 节点。
+依赖：Node.js ≥ 22、PostgreSQL、rgbpp-indexer、BTC 数据源（Esplora 或 Blockbook）、ckb-bitcoin-spv-service、CKB 节点。
 
 ```bash
 npm ci
@@ -85,7 +85,7 @@ src/
   paymaster/    fee cell 池、定稿（§7.3）、签名前不变量（§7.4）
   protocol/     RGB++ 原语：lock args、commitment、unlock witness
   ports/        IndexerClient / BtcSource / SpvProofProvider / CkbNode / KeyProvider
-  adapters/     indexer、Esplora、SPV service、ccc 节点
+  adapters/     indexer、Esplora、Blockbook、SPV service、ccc 节点
   store/        PostgreSQL 访问、事务边界
 migrations/     纯 SQL 迁移
 ```

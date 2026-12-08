@@ -11,6 +11,8 @@ import type { LockDeployment, ProtocolDeployment, ScriptDeployment } from "./pro
  * keys every database row, so the two testnets never mix.
  */
 export type Network = "mainnet" | "testnet" | "testnet4";
+export type BtcSourceKind = "esplora" | "blockbook";
+const BTC_SOURCES: readonly BtcSourceKind[] = ["esplora", "blockbook"];
 export const NETWORKS: readonly Network[] = ["mainnet", "testnet", "testnet4"];
 
 /** The CKB chain a deployment lives on. */
@@ -31,7 +33,8 @@ export interface Config {
   indexer: { baseUrl: string; maxIndexGap: number; maxStatusAgeSecs: number; timeoutMs: number };
   ckb: { rpcUrl: string; indexerRpcUrl?: string; successConfirmations: number; maxTxBytes: number };
   btc: {
-    source: "esplora";
+    /** Esplora API (mempool.space, electrs) or Trezor Blockbook v2. */
+    source: BtcSourceKind;
     baseUrl: string;
     timeoutMs: number;
     requiredConfirmations: number;
@@ -103,6 +106,9 @@ export function configFromToml(t: Toml, env: NodeJS.ProcessEnv = process.env): C
   const bind: string = t.api?.bind ?? "0.0.0.0:8090";
   const [host, port] = bind.split(":");
   const btcRequired = t.btc?.required_confirmations ?? 1;
+  const btcSource = (t.btc?.source ?? "esplora") as BtcSourceKind;
+  if (!BTC_SOURCES.includes(btcSource)) throw new Error(`config: unknown btc.source ${btcSource} (expected ${BTC_SOURCES.join(", ")})`);
+  if (btcSource !== "esplora" && t.btc?.base_url === undefined) throw new Error(`config: btc.source = "${btcSource}" needs btc.base_url`);
   if (btcRequired < 1) throw new Error("config: btc.required_confirmations must be >= 1");
 
   return {
@@ -126,7 +132,7 @@ export function configFromToml(t: Toml, env: NodeJS.ProcessEnv = process.env): C
       maxTxBytes: t.ckb?.max_tx_bytes ?? 500_000,
     },
     btc: {
-      source: "esplora",
+      source: btcSource,
       baseUrl: t.btc?.base_url ?? DEFAULT_BTC_BASE_URL[network],
       timeoutMs: t.btc?.timeout_ms ?? 20_000,
       requiredConfirmations: btcRequired,

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { parseArgs } from "node:util";
 import { CccCkbNode, EnvKeyProvider, openCkbClient } from "./adapters/ckb.js";
+import { BlockbookBtcSource } from "./adapters/blockbook.js";
 import { EsploraBtcSource } from "./adapters/esplora.js";
 import { HttpIndexerClient } from "./adapters/indexer/client.js";
 import { SpvServiceClient } from "./adapters/spv.js";
@@ -8,7 +9,9 @@ import { buildApp } from "./api/app.js";
 import type { Logger } from "./api/context.js";
 import type { Deps } from "./builder/checks.js";
 import { ckbChainOf, loadConfig, type Config } from "./config.js";
+import { btcCheck } from "./ops/btc-check.js";
 import { verifyDeployment } from "./ops/verify-deployment.js";
+import type { BtcSource } from "./ports/index.js";
 import { PaymasterPool } from "./paymaster/pool.js";
 import { TransactionService } from "./service/transactions.js";
 import { createApp } from "./store/apps.js";
@@ -23,6 +26,7 @@ commands:
   create-app               --id <id> --name <name>   (prints the API key once)
   verify-deployment        check the configured cell deps on chain (exit 1 on any failure)
   paymaster-address        print the CKB address of PAYMASTER_PRIVATE_KEY (fund this)
+  btc-check                [--txid <txid>]  read-only check of the configured BTC source
   pool-sync                import / retire paymaster cells from the chain
   pool-refill              --count <n>               split a funding cell into pool cells
   operator resume|fail <tx-id> --version <n> --operator <name> --reason <text>
@@ -33,6 +37,12 @@ const KNOWN_GENESIS: Record<"mainnet" | "testnet", string> = {
   mainnet: "0x92b197aa1fba0f63633922c61c92375c9c074a93e85963554f5499fe1450d0e5",
   testnet: "0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606",
 };
+
+function openBtcSource(config: Config): BtcSource {
+  return config.btc.source === "blockbook"
+    ? new BlockbookBtcSource(config.btc.baseUrl, config.btc.timeoutMs)
+    : new EsploraBtcSource(config.btc.baseUrl, config.btc.timeoutMs);
+}
 
 /** Structured one-line JSON logs for non-HTTP work. */
 function jsonLogger(component: string): Logger {
@@ -53,6 +63,7 @@ async function main(): Promise<void> {
       version: { type: "string" },
       operator: { type: "string" },
       reason: { type: "string" },
+      txid: { type: "string" },
       help: { type: "boolean", short: "h" },
     },
   });
@@ -78,6 +89,12 @@ async function main(): Promise<void> {
   // Commands that touch neither the database nor the other upstreams.
   if (command === "verify-deployment") {
     const { ok, lines } = await verifyDeployment(openCkbClient(config.network, config.ckb.rpcUrl), config);
+    process.stdout.write(`${lines.join("\n")}\n`);
+    if (!ok) process.exitCode = 1;
+    return;
+  }
+  if (command === "btc-check") {
+    const { ok, lines } = await btcCheck(openBtcSource(config), values.txid);
     process.stdout.write(`${lines.join("\n")}\n`);
     if (!ok) process.exitCode = 1;
     return;
@@ -108,7 +125,7 @@ async function main(): Promise<void> {
       config,
       db,
       indexer: new HttpIndexerClient(config.indexer.baseUrl, config.indexer.timeoutMs),
-      btc: new EsploraBtcSource(config.btc.baseUrl, config.btc.timeoutMs),
+      btc: openBtcSource(config),
       ckb: new CccCkbNode(ckbClient),
     };
     const pool = new PaymasterPool(db, config.network);

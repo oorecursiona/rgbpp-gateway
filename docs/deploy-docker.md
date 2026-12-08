@@ -20,7 +20,7 @@
 |---|---|
 | rgbpp-indexer | 用 `rgbpp-indexer/config/testnet4.toml` 启动，用自己的数据库，已同步。`/status` 的 `network` 必须是 `testnet4`，否则网关拒绝启动 |
 | SPV service | [rgbpp-testnet4-deployment](https://github.com/oorecursiona/rgbpp-testnet4-deployment) 里的 `feat/testnet4` 构建，`serve` 在运行 |
-| BTC 数据源 | Esplora 接口：`https://mempool.space/testnet4/api` 或自建 electrs。不支持 Blockbook |
+| BTC 数据源 | Esplora（`https://mempool.space/testnet4/api`、自建 electrs）或 Blockbook（如部署自带的 `127.0.0.1:19129`） |
 | CKB 节点 | 默认 `https://testnet.ckb.dev/rpc`，需要带 indexer |
 
 宿主机要求：Linux，Docker 24+，Docker Compose v2，能访问上面的服务和 CKB RPC。
@@ -52,7 +52,7 @@ cp ../config/testnet4.toml gateway.toml
 | `[api]` | `bind` | 建议 `127.0.0.1:8090`，前面放反向代理（HTTPS、限流）。`0.0.0.0` 会直接暴露在公网。端口要与 `.env` 的 `API_PORT` 一致（健康检查用） |
 | `[indexer]` | `base_url` | testnet4 indexer 的地址。与 testnet3 indexer 同机时两者端口不能相同 |
 | `[spv]` | `service_url` | SPV service，部署仓库默认 `http://127.0.0.1:8083` |
-| `[btc]` | `base_url` | Esplora 地址 |
+| `[btc]` | `source`、`base_url` | 用本机 Blockbook：`source = "blockbook"`、`base_url = "http://127.0.0.1:19129"`；用 mempool.space 保持默认 |
 | `[database]` | `url` | **不用改**：编排会注入 `DATABASE_URL`，指向本编排的 Postgres |
 
 ## 3. 构建镜像
@@ -70,6 +70,14 @@ docker compose run --rm --no-deps api verify-deployment --config /config/gateway
 ```
 
 每行都应是 ✓，退出码为 0。出现 ✗ 时不要继续，见[排错](#排错)。
+
+再检查 BTC 数据源。`--txid` 填一笔已确认、带地址输出的 testnet4 交易（区块浏览器上随便找一笔）：
+
+```bash
+docker compose run --rm --no-deps api btc-check --config /config/gateway.toml --txid <txid>
+```
+
+只读，不广播。每行都应是 ✓：tip、费率、交易、原始字节、块内位置、各输出的花费状态、地址 UTXO。
 
 ## 5. 初始化数据库
 
@@ -228,4 +236,5 @@ testnet3 与 testnet4 的网关可以在同一台机器上，各用一份 `deplo
 | `waiting_for` 带 `rejected_since` | SPV service 拒绝出证明（如 21101、`InvalidParams`），持续 30 分钟后转 `needs_attention`。查 SPV service 的日志和它连接的 bitcoind |
 | `verify-deployment` 出现 `is not live` | Type ID 代码 cell 被升级到了新交易。用 `scripts/find-deployment.ts`（需要 Node）沿 Type ID 找到新位置，更新 `gateway.toml` 后重启 |
 | `pool-refill` 报 `refill would spend a pooled cell` | 见第 6 步末尾 |
+| `btc-check` 某行 ✗ | 数据源地址或类型不对（`source` 与 `base_url` 要匹配），或该实例还没同步完。Blockbook 在 `/api/` 里能看到同步高度 |
 | macOS / Windows 上连不到宿主机服务 | Docker Desktop 的 host 网络与 Linux 不同。本编排面向 Linux 服务器 |
