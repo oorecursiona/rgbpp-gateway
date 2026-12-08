@@ -6,3 +6,5 @@ config/local.toml
 deploy/.env
 deploy/gateway.toml
 deploy/paymaster.env
+.rgbpp.env
+.rgbpp-state/

@@ -39,6 +39,8 @@ BTC testnet4 用 `config/testnet4.toml`，它是 CKB 测试网上的另一套 RG
 
 容器部署（Docker Compose，`deploy/`）见 [docs/deploy-docker.md](docs/deploy-docker.md)。
 
+在 testnet4 上发行 xUDT、经网关转账、双向 Leap 的命令行客户端见 [docs/rgbpp-cli.md](docs/rgbpp-cli.md)。它基于 `src/sdk/`，不用 rgbpp-sdk 和 btc-assets-api。
+
 API 进程不读取 paymaster 私钥；签名只发生在 worker 里（§7.6）。`DATABASE_URL` 覆盖配置文件里的数据库地址。
 
 部署清单（code hash 与 cell dep）改动后，先在链上核对：
@@ -65,7 +67,7 @@ npm run typecheck
 npm run check:openapi
 ```
 
-测试用 PGlite（WASM 版 PostgreSQL）跑真实 SQL，用内存中的 BTC / CKB / indexer / SPV 模拟两条链。`test/protocol.test.ts` 用 rgbpp-indexer 的两组真实链上交易固定 commitment 编码；`test/e2e.test.ts` 把一笔转账从 `built` 推到 `completed`；`test/acceptance.test.ts` 对应设计 §14 的 P1 验收用例；`test/testnet4.test.ts` 覆盖 testnet4 配置、全流程和 SPV service 错误码。
+测试用 PGlite（WASM 版 PostgreSQL）跑真实 SQL，用内存中的 BTC / CKB / indexer / SPV 模拟两条链。`test/protocol.test.ts` 用 rgbpp-indexer 的两组真实链上交易固定 commitment 编码；`test/e2e.test.ts` 把一笔转账从 `built` 推到 `completed`；`test/acceptance.test.ts` 对应设计 §14 的 P1 验收用例；`test/testnet4.test.ts` 覆盖 testnet4 配置、全流程和 SPV service 错误码；`test/sdk.test.ts` 用链上真实的 launch 数据固定 `src/sdk` 的交易结构，并在模拟链上跑通发行、双向 Leap 和续跑。
 
 indexer 的 OpenAPI 变化后重新生成客户端类型：
 
@@ -86,6 +88,7 @@ src/
   protocol/     RGB++ 原语：lock args、commitment、unlock witness
   ports/        IndexerClient / BtcSource / SpvProofProvider / CkbNode / KeyProvider
   adapters/     indexer、Esplora、Blockbook、SPV service、ccc 节点
+  sdk/          简易 RGB++ 客户端：launch、leap、BTC time 解锁、网关转账（scripts/rgbpp.ts）
   store/        PostgreSQL 访问、事务边界
 migrations/     纯 SQL 迁移
 ```

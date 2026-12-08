@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 import { parseArgs } from "node:util";
 import { CccCkbNode, EnvKeyProvider, openCkbClient } from "./adapters/ckb.js";
-import { BlockbookBtcSource } from "./adapters/blockbook.js";
-import { EsploraBtcSource } from "./adapters/esplora.js";
+import { openBtcSource } from "./adapters/btc-source.js";
 import { HttpIndexerClient } from "./adapters/indexer/client.js";
 import { SpvServiceClient } from "./adapters/spv.js";
 import { buildApp } from "./api/app.js";
@@ -11,7 +10,6 @@ import type { Deps } from "./builder/checks.js";
 import { ckbChainOf, loadConfig, type Config } from "./config.js";
 import { btcCheck } from "./ops/btc-check.js";
 import { verifyDeployment } from "./ops/verify-deployment.js";
-import type { BtcSource } from "./ports/index.js";
 import { PaymasterPool } from "./paymaster/pool.js";
 import { TransactionService } from "./service/transactions.js";
 import { createApp } from "./store/apps.js";
@@ -37,12 +35,6 @@ const KNOWN_GENESIS: Record<"mainnet" | "testnet", string> = {
   mainnet: "0x92b197aa1fba0f63633922c61c92375c9c074a93e85963554f5499fe1450d0e5",
   testnet: "0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606",
 };
-
-function openBtcSource(config: Config): BtcSource {
-  return config.btc.source === "blockbook"
-    ? new BlockbookBtcSource(config.btc.baseUrl, config.btc.timeoutMs)
-    : new EsploraBtcSource(config.btc.baseUrl, config.btc.timeoutMs);
-}
 
 /** Structured one-line JSON logs for non-HTTP work. */
 function jsonLogger(component: string): Logger {
