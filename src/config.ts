@@ -3,7 +3,26 @@ import { readFileSync } from "node:fs";
 import { parse } from "smol-toml";
 import type { LockDeployment, ProtocolDeployment, ScriptDeployment } from "./protocol/deployment.js";
 
-export type Network = "mainnet" | "testnet";
+/**
+ * The deployment this gateway serves. It names the Bitcoin network, which is what
+ * tells RGB++ deployments apart: `testnet` (testnet3) and `testnet4` share CKB
+ * testnet and Bitcoin's test address formats, but each has its own SPV instance and
+ * its own pair of locks. The value must equal the indexer's `general.network`, and it
+ * keys every database row, so the two testnets never mix.
+ */
+export type Network = "mainnet" | "testnet" | "testnet4";
+export const NETWORKS: readonly Network[] = ["mainnet", "testnet", "testnet4"];
+
+/** The CKB chain a deployment lives on. */
+export function ckbChainOf(network: Network): "mainnet" | "testnet" {
+  return network === "mainnet" ? "mainnet" : "testnet";
+}
+
+const DEFAULT_BTC_BASE_URL: Record<Network, string> = {
+  mainnet: "https://mempool.space/api",
+  testnet: "https://mempool.space/testnet/api",
+  testnet4: "https://mempool.space/testnet4/api",
+};
 
 export interface Config {
   network: Network;
@@ -79,7 +98,7 @@ const CKB = 100_000_000n;
 export function configFromToml(t: Toml, env: NodeJS.ProcessEnv = process.env): Config {
   const g = t.general ?? {};
   const network = (g.network ?? "testnet") as Network;
-  if (network !== "mainnet" && network !== "testnet") throw new Error(`config: unknown network ${network}`);
+  if (!NETWORKS.includes(network)) throw new Error(`config: unknown network ${network} (expected ${NETWORKS.join(", ")})`);
   const p = t.protocol ?? {};
   const bind: string = t.api?.bind ?? "0.0.0.0:8090";
   const [host, port] = bind.split(":");
@@ -108,7 +127,7 @@ export function configFromToml(t: Toml, env: NodeJS.ProcessEnv = process.env): C
     },
     btc: {
       source: "esplora",
-      baseUrl: t.btc?.base_url ?? "https://mempool.space/testnet/api",
+      baseUrl: t.btc?.base_url ?? DEFAULT_BTC_BASE_URL[network],
       timeoutMs: t.btc?.timeout_ms ?? 20_000,
       requiredConfirmations: btcRequired,
       successConfirmations: t.btc?.success_confirmations ?? 1,

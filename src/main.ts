@@ -7,7 +7,7 @@ import { SpvServiceClient } from "./adapters/spv.js";
 import { buildApp } from "./api/app.js";
 import type { Logger } from "./api/context.js";
 import type { Deps } from "./builder/checks.js";
-import { loadConfig, type Config } from "./config.js";
+import { ckbChainOf, loadConfig, type Config } from "./config.js";
 import { PaymasterPool } from "./paymaster/pool.js";
 import { TransactionService } from "./service/transactions.js";
 import { createApp } from "./store/apps.js";
@@ -25,7 +25,8 @@ commands:
   operator resume|fail <tx-id> --version <n> --operator <name> --reason <text>
 `;
 
-const KNOWN_GENESIS: Record<Config["network"], string> = {
+/** CKB genesis hashes; both testnets live on CKB testnet. */
+const KNOWN_GENESIS: Record<"mainnet" | "testnet", string> = {
   mainnet: "0x92b197aa1fba0f63633922c61c92375c9c074a93e85963554f5499fe1450d0e5",
   testnet: "0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606",
 };
@@ -170,8 +171,8 @@ async function selfCheck(deps: Deps, log: Logger): Promise<void> {
   }
   try {
     const genesis = await deps.ckb.getBlockHash(0n);
-    if (genesis && genesis !== KNOWN_GENESIS[config.network]) {
-      log.warn({ genesis, expected: KNOWN_GENESIS[config.network] }, "CKB genesis does not match the configured network (dev chain?)");
+    if (genesis && genesis !== KNOWN_GENESIS[ckbChainOf(config.network)]) {
+      log.warn({ genesis, expected: KNOWN_GENESIS[ckbChainOf(config.network)] }, "CKB genesis does not match the configured network (dev chain?)");
     }
   } catch (e) {
     log.warn({ err: String(e) }, "CKB node unreachable at startup");

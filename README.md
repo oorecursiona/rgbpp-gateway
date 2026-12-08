@@ -35,12 +35,18 @@ node dist/main.js serve --config config/testnet.toml --role api
 PAYMASTER_PRIVATE_KEY=0x… node dist/main.js serve --config config/testnet.toml --role worker
 ```
 
+BTC testnet4 用 `config/testnet4.toml`，它是 CKB 测试网上的另一套 RGB++ 部署：indexer、BTC 数据源、SPV service 都要换成 testnet4 的，paymaster 私钥也要与 testnet3 网关不同，见 [docs/implementation.md](docs/implementation.md#网络)。
+
 API 进程不读取 paymaster 私钥；签名只发生在 worker 里（§7.6）。`DATABASE_URL` 覆盖配置文件里的数据库地址。
 
 部署清单（code hash 与 cell dep）改动后，先在链上核对：
 
 ```bash
 npx tsx scripts/verify-deployment.ts config/testnet.toml
+```
+
+```bash
+npx tsx scripts/verify-deployment.ts config/testnet4.toml
 ```
 
 ## 开发
@@ -57,7 +63,7 @@ npm run typecheck
 npm run check:openapi
 ```
 
-测试用 PGlite（WASM 版 PostgreSQL）跑真实 SQL，用内存中的 BTC / CKB / indexer / SPV 模拟两条链。`test/protocol.test.ts` 用 rgbpp-indexer 的两组真实链上交易固定 commitment 编码；`test/e2e.test.ts` 把一笔转账从 `built` 推到 `completed`；`test/acceptance.test.ts` 对应设计 §14 的 P1 验收用例。
+测试用 PGlite（WASM 版 PostgreSQL）跑真实 SQL，用内存中的 BTC / CKB / indexer / SPV 模拟两条链。`test/protocol.test.ts` 用 rgbpp-indexer 的两组真实链上交易固定 commitment 编码；`test/e2e.test.ts` 把一笔转账从 `built` 推到 `completed`；`test/acceptance.test.ts` 对应设计 §14 的 P1 验收用例；`test/testnet4.test.ts` 覆盖 testnet4 配置、全流程和 SPV service 错误码。
 
 indexer 的 OpenAPI 变化后重新生成客户端类型：
 

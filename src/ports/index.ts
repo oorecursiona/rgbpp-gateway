@@ -119,9 +119,18 @@ export interface SpvProof {
   spvClientOutPoint: ccc.OutPoint;
 }
 
+/**
+ * `pending`: the service will produce this proof once it catches up (headers, on-chain
+ * client, indexer). `rejected`: it refuses the request as asked (bad index, unusable
+ * txoutproof, an unrecognised error); waiting may not help. Transport failures throw.
+ */
+export type SpvProofResult =
+  | { kind: "ready"; proof: SpvProof }
+  | { kind: "pending"; code?: number; message: string }
+  | { kind: "rejected"; code?: number; message: string };
+
 export interface SpvProofProvider {
-  /** null when the proof is not ready yet (e.g. the SPV client has not caught up). */
-  getTxProof(txid: string, indexInBlock: number, confirmations: number): Promise<SpvProof | null>;
+  getTxProof(txid: string, indexInBlock: number, confirmations: number): Promise<SpvProofResult>;
 }
 
 // ---------------------------------------------------------------------------

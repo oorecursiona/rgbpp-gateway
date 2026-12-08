@@ -1,4 +1,5 @@
 import { ccc } from "@ckb-ccc/shell";
+import { ckbChainOf, type Network } from "../config.js";
 import { UpstreamError } from "../errors.js";
 import type { CkbNode, CkbTxObservation, KeyProvider } from "../ports/index.js";
 
@@ -11,8 +12,8 @@ function wrap<T>(what: string, p: Promise<T>): Promise<T> {
   });
 }
 
-export function openCkbClient(network: "mainnet" | "testnet", rpcUrl: string): ccc.Client {
-  return network === "mainnet" ? new ccc.ClientPublicMainnet({ url: rpcUrl }) : new ccc.ClientPublicTestnet({ url: rpcUrl });
+export function openCkbClient(network: Network, rpcUrl: string): ccc.Client {
+  return ckbChainOf(network) === "mainnet" ? new ccc.ClientPublicMainnet({ url: rpcUrl }) : new ccc.ClientPublicTestnet({ url: rpcUrl });
 }
 
 /** The CKB node, through ccc. Reads bypass ccc's cache: assembly needs the tip view. */

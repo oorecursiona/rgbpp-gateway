@@ -15,7 +15,7 @@ import type {
   CkbTxObservation,
   IndexerClient,
   KeyProvider,
-  SpvProof,
+  SpvProofResult,
   SpvProofProvider,
 } from "../../src/ports/index.js";
 import { findCommitment } from "../../src/protocol/commitment.js";
@@ -287,9 +287,12 @@ export class FakeIndexer implements IndexerClient {
     private readonly config: Config,
   ) {}
 
+  /** The network the indexer claims to follow; defaults to the gateway's. */
+  network?: string;
+
   async status() {
     return {
-      network: "testnet",
+      network: this.network ?? this.config.network,
       btc_source: "fake",
       counts: {} as any,
       last_sweep: null,
@@ -380,9 +383,15 @@ function decodeRgbppLockArgsSafe(args: ccc.Hex) {
 
 export class FakeSpv implements SpvProofProvider {
   ready = true;
-  async getTxProof(): Promise<SpvProof | null> {
-    if (!this.ready) return null;
-    return { proof: `0x${"ab".repeat(200)}`, spvClientOutPoint: ccc.OutPoint.from({ txHash: `0x${"5a".repeat(32)}`, index: 1 }) };
+  /** When set, every request is refused with this error. */
+  reject?: { code: number; message: string };
+  async getTxProof(): Promise<SpvProofResult> {
+    if (this.reject) return { kind: "rejected", ...this.reject };
+    if (!this.ready) return { kind: "pending", code: 25101, message: "client not ready" };
+    return {
+      kind: "ready",
+      proof: { proof: `0x${"ab".repeat(200)}`, spvClientOutPoint: ccc.OutPoint.from({ txHash: `0x${"5a".repeat(32)}`, index: 1 }) },
+    };
   }
 }
 
@@ -454,7 +463,8 @@ export async function makeWorld(cfgOver: Record<string, any> = {}): Promise<Worl
   const signer = await keys.paymasterSigner(ckb.client);
   const paymasterLock = (await signer.getRecommendedAddressObj()).script;
   const poolOp = ckb.addCell({ capacity: 500n * CKB, lock: paymasterLock }, "0x");
-  await db.query("INSERT INTO paymaster_cells (network, out_point, capacity, state) VALUES ('testnet', $1, $2, 'free')", [
+  await db.query("INSERT INTO paymaster_cells (network, out_point, capacity, state) VALUES ($1, $2, $3, 'free')", [
+    config.network,
     FakeCkb.key(poolOp),
     (500n * CKB).toString(),
   ]);

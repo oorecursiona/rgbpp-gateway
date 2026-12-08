@@ -353,7 +353,45 @@ describe("tracker recovery (§6, §11)", () => {
     w.spv.ready = false;
     const rec = await step(w, tracker, b.id);
     expect(rec.state).toBe("btc_confirmed");
-    expect(rec.waiting_for).toEqual({ what: "spv_proof" });
+    expect(rec.waiting_for).toEqual({ what: "spv_proof", code: 25101, reason: "client not ready" });
+    w.spv.ready = true;
+    expect((await step(w, tracker, b.id)).state).toBe("ckb_pending");
+  });
+
+  it("keeps polling through a transient SPV refusal", async () => {
+    const { w, service, tracker } = await standard();
+    const b = await built(service, w);
+    await service.submit(w.app, b.id, "s", { signed_psbt: signPsbt(b.psbt.hex, w.sender.key) });
+    await step(w, tracker, b.id);
+    w.btc.mine();
+    await step(w, tracker, b.id);
+    w.spv.reject = { code: 21101, message: "invalid txoutproof" };
+    const first = await step(w, tracker, b.id);
+    expect(first.state).toBe("btc_confirmed");
+    expect(first.waiting_for).toMatchObject({ what: "spv_proof", code: 21101, rejected_since: expect.any(String) });
+    // The refusal clock does not restart on every poll.
+    const second = await step(w, tracker, b.id);
+    expect((second.waiting_for as any).rejected_since).toBe((first.waiting_for as any).rejected_since);
+    w.spv.reject = undefined;
+    expect((await step(w, tracker, b.id)).state).toBe("ckb_pending");
+  });
+
+  it("calls an operator when the SPV service keeps refusing the proof", async () => {
+    const { w, service, tracker } = await standard();
+    const b = await built(service, w);
+    await service.submit(w.app, b.id, "s", { signed_psbt: signPsbt(b.psbt.hex, w.sender.key) });
+    await step(w, tracker, b.id);
+    w.btc.mine();
+    await step(w, tracker, b.id);
+    w.spv.reject = { code: -32602, message: "InvalidParams" };
+    await step(w, tracker, b.id);
+    const since = new Date(Date.now() - 31 * 60_000).toISOString();
+    await w.db.query(`UPDATE rgbpp_txs SET waiting_for = jsonb_set(waiting_for, '{rejected_since}', to_jsonb($2::text)) WHERE id = $1`, [b.id, since]);
+    const rec = await step(w, tracker, b.id);
+    expect(rec.state).toBe("needs_attention");
+    expect(rec.resume_state).toBe("btc_confirmed");
+    expect(rec.action_required?.reason).toMatch(/-32602/);
+    expect(await listAttempts(w.db, b.id)).toHaveLength(0);
   });
 
   it("falls back to btc_pending when the confirming block is reorganised away", async () => {

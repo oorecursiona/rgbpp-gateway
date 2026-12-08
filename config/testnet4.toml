@@ -1,0 +1,113 @@
+# rgbpp-gateway — CKB testnet / Bitcoin testnet4 (docs/fable-design.md §13).
+#
+# A different deployment from testnet.toml, on the same CKB chain. An RGB++ lock
+# proves Bitcoin transactions against one SPV instance, so each Bitcoin network has its
+# own pair of locks. These values describe the deployment recorded in
+# https://github.com/oorecursiona/rgbpp-testnet4-deployment (testnet4/README.md); it is
+# not an official RGB++ deployment and is not in rgbpp-sdk's table.
+#
+# ⚠ RE-VERIFY THE [protocol] AND [[assets.xudt]] SECTIONS AFTER ANY REDEPLOYMENT:
+#
+#   npx tsx scripts/verify-deployment.ts config/testnet4.toml
+#
+# Running next to a testnet3 gateway:
+#
+# - **Use a different PAYMASTER_PRIVATE_KEY.** Both gateways sponsor fees on CKB
+#   testnet. With one key, each pool imports the other's cells and the two spend the
+#   same fee cells.
+# - **Point [indexer] at a testnet4 indexer** (rgbpp-indexer/config/testnet4.toml).
+#   The gateway refuses to build unless the indexer's network is "testnet4".
+# - **Point [btc] and [spv] at testnet4 services.** The SPV service must be the
+#   feat/testnet4 build serving this deployment's SPV instance.
+#
+# Secrets are not read from this file: DATABASE_URL overrides [database].url, and the
+# paymaster key comes only from PAYMASTER_PRIVATE_KEY in worker processes.
+
+[general]
+network = "testnet4"           # must equal the indexer's general.network; CKB testnet
+
+[database]
+url = "postgres://rgbpp:rgbpp@localhost:5432/rgbpp_gateway_testnet4"
+max_connections = 16
+auto_migrate = true
+
+[api]
+bind = "0.0.0.0:8090"
+request_body_limit = 1048576
+
+[indexer]
+base_url = "http://localhost:8080"
+max_index_gap = 50             # ckb.target − ckb.indexed_to above this refuses assembly
+max_status_age_secs = 120      # ckb.updated_at older than this refuses assembly
+timeout_ms = 20000
+
+[ckb]
+rpc_url = "https://testnet.ckb.dev/rpc"
+success_confirmations = 24     # same as the indexer's reorg_lag
+max_tx_bytes = 500000
+
+[btc]
+source = "esplora"
+base_url = "https://mempool.space/testnet4/api"
+# The deployment's own stack runs Blockbook (bitcoind-blockbook), which the gateway
+# does not speak yet; use an Esplora API: mempool.space or a self-hosted electrs.
+timeout_ms = 20000
+required_confirmations = 1     # before fetching the proof; never below what the lock requires
+success_confirmations = 1      # for `completed`
+post_completion_watch = 6      # keep reconciling this many blocks past completion
+fee_utxo_min_sats = 1000       # RGB++ binding outputs are dust; never spend them as fee
+fee_utxo_confirmed_only = true
+rgbpp_dust_sats = 546
+max_fee_rate = 1000            # sat/vB, refuse anything above
+
+[spv]
+service_url = "http://localhost:8083"   # fghdotio/ckb-bitcoin-spv-service@feat/testnet4
+max_proof_bytes = 4096         # conservative bound for the pre-flight size check (§5.4) — VERIFY
+timeout_ms = 20000
+
+[protocol]
+deployment_id = "rgbpp-testnet4"
+
+# Both code hashes are Type ID hashes; the code and config cells are outputs 0 and 1
+# of each deployment transaction (deployed 2026-12-02). The SPV instance they prove
+# against is 0xfe73d559…4beb, starting at testnet4 height 163296.
+
+[protocol.rgbpp_lock]
+code_hash = "0x633d6d41e668c86960f85f50bcebbf59d08a281ced4ecf329e82ac6bda4d07ab"
+hash_type = "type"
+cell_dep        = { tx_hash = "0x0b22b592f5e873cb9084a682a1d86cb9fc2b48ecebb342dbe1077014c08c5ca4", index = 0, dep_type = "code" }
+config_cell_dep = { tx_hash = "0x0b22b592f5e873cb9084a682a1d86cb9fc2b48ecebb342dbe1077014c08c5ca4", index = 1, dep_type = "code" }
+
+[protocol.btc_time_lock]
+code_hash = "0xa9899b3b247b0486e264e0b6a71714cd22eee237ea1d6f6276d102ddc993a6c6"
+hash_type = "type"
+cell_dep        = { tx_hash = "0x9a3f4c9f12579b433d2c1a821bf7a03512168a08860749b6b0717ea2a546026d", index = 0, dep_type = "code" }
+config_cell_dep = { tx_hash = "0x9a3f4c9f12579b433d2c1a821bf7a03512168a08860749b6b0717ea2a546026d", index = 1, dep_type = "code" }
+default_after = 6
+
+[[assets.xudt]]                # a CKB chain script: same as testnet.toml
+code_hash = "0x25c29dc317811a6f6f3985a7a9ebc4838bd388d19d0feeecf0bcd60f6c0975bb"
+hash_type = "type"
+cell_dep  = { tx_hash = "0xbf6fb538763efec2a70a6a3dcb7242787087e1030c4e7d86585bc63a9d337f5f", index = 0, dep_type = "code" }
+
+[builder]
+build_ttl_secs = 1800
+expired_watch_secs = 604800    # watch window after expiry / cancellation
+max_active_builds_per_address = 5
+max_active_builds_per_app = 500
+min_rgbpp_cell_capacity_ckb = 254
+
+[paymaster]
+enabled = true
+cell_capacity_ckb = 300
+pool_target = 50
+pool_low_watermark = 10
+max_fee_per_tx_shannons = 100_000_000
+max_fee_rate = 10_000          # shannons per 1000 bytes
+daily_tx_limit = 10_000
+
+[tracker]
+batch_size = 20
+lease_secs = 120
+poll_interval_ms = 2000
+concurrency = 8

@@ -3,11 +3,11 @@ import { parseTxHex } from "../btc/bitcoin.js";
 import { validateBtcTx } from "../btc/template.js";
 import { checkFeeUtxo, type Deps } from "../builder/checks.js";
 import { txFromJson } from "../ckb/json.js";
-import { TRACKED_STATES, type TxRecord, type TxState } from "../domain.js";
+import { TRACKED_STATES, type ChainObservation, type TxRecord, type TxState } from "../domain.js";
 import { GatewayError } from "../errors.js";
 import { Finalizer } from "../paymaster/finalize.js";
 import { PaymasterPool } from "../paymaster/pool.js";
-import type { KeyProvider, SpvProofProvider } from "../ports/index.js";
+import type { KeyProvider, SpvProofProvider, SpvProofResult } from "../ports/index.js";
 import { commitmentOfTx, findCommitment } from "../protocol/commitment.js";
 import { withLockTxid } from "../protocol/locks.js";
 import { listAttempts, setAttemptStatus, type Attempt } from "../store/attempts.js";
@@ -45,6 +45,8 @@ const INTERVAL: Partial<Record<TxState, number>> = {
 
 const FAR_FUTURE = new Date("9999-01-01T00:00:00Z");
 const MAX_ATTEMPTS = 12;
+/** How long the SPV service may refuse a proof request before an operator is called. */
+const SPV_REJECT_GRACE_MS = 30 * 60_000;
 
 export interface TrackerDeps extends Deps {
   spv: SpvProofProvider;
@@ -321,8 +323,9 @@ export class Tracker {
     const obs = btcObservation(this.d.btc.name, v);
 
     const index = await this.d.btc.getTxIndexInBlock(txid);
-    const proof = await this.d.spv.getTxProof(txid, index, rec.required_confirmations);
-    if (!proof) return { next: this.next("btc_confirmed"), patch: { btc_observation: obs, waiting_for: { what: "spv_proof" } } };
+    const res = await this.d.spv.getTxProof(txid, index, rec.required_confirmations);
+    if (res.kind !== "ready") return this.waitForProof(rec, obs, res);
+    const proof = res.proof;
 
     const raw = rec.btc_raw_tx ? bytesToHex(rec.btc_raw_tx) : await this.d.btc.getTxHex(txid);
     if (!raw) return { next: 30 };
@@ -356,6 +359,29 @@ export class Tracker {
         return;
       }
     }
+  }
+
+  /**
+   * The service has no proof for us. While it is catching up, keep polling. A refusal
+   * can also be transient (bitcoind behind the BTC data source, a reorg in between),
+   * so poll more slowly, and call an operator only once it has persisted.
+   */
+  private async waitForProof(
+    rec: TxRecord,
+    obs: ChainObservation,
+    res: Exclude<SpvProofResult, { kind: "ready" }>,
+  ): Promise<StepResult> {
+    const { code, message: reason } = res;
+    if (res.kind === "pending") {
+      return { next: this.next("btc_confirmed"), patch: { btc_observation: obs, waiting_for: { what: "spv_proof", code, reason } } };
+    }
+    const prev = rec.waiting_for;
+    const since = prev?.what === "spv_proof" && prev.rejected_since ? prev.rejected_since : new Date().toISOString();
+    this.d.log.error({ id: rec.id, txid: rec.btc_txid, code, reason, since }, "SPV service rejects the proof request");
+    if (Date.now() - Date.parse(since) >= SPV_REJECT_GRACE_MS) {
+      return this.attention(rec, `SPV service rejects the proof request (${code ?? "no code"}): ${reason}`, { code, since });
+    }
+    return { next: 60, patch: { btc_observation: obs, waiting_for: { what: "spv_proof", code, reason, rejected_since: since } } };
   }
 
   /** Step 10: send the committed bytes. An unclear result is not a failure (§7.3). */

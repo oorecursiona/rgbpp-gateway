@@ -5,9 +5,10 @@
  */
 import { ccc } from "@ckb-ccc/shell";
 import { openCkbClient } from "../src/adapters/ckb.js";
+import type { Network } from "../src/config.js";
 
 const [network, rpc, txHash, ...codeHashes] = process.argv.slice(2);
-const client = openCkbClient(network as "testnet" | "mainnet", rpc!);
+const client = openCkbClient(network as Network, rpc!);
 const res = await client.getTransactionNoCache(txHash!);
 if (!res) throw new Error("tx not found");
 const deps: ccc.CellDep[] = [];

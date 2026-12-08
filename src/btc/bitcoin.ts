@@ -10,6 +10,7 @@ export { bitcoin, ecc };
 
 export type AddressType = "p2wpkh" | "p2tr" | "p2sh" | "p2pkh" | "p2wsh" | "unknown";
 
+/** testnet3 and testnet4 share address and key encodings. */
 export function btcNetwork(network: Network): bitcoin.Network {
   return network === "mainnet" ? bitcoin.networks.bitcoin : bitcoin.networks.testnet;
 }

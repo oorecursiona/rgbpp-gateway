@@ -53,7 +53,7 @@ export type WaitingFor =
   | { what: "user_signature" }
   | { what: "broadcast" }
   | { what: "btc_confirmations"; have: number; need: number }
-  | { what: "spv_proof" }
+  | { what: "spv_proof"; code?: number; reason?: string; rejected_since?: string }
   | { what: "paymaster_cell" }
   | { what: "ckb_commit" }
   | { what: "success_confirmations"; btc: { have: number; need: number }; ckb: { have: number; need: number } }
